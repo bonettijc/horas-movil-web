@@ -1,0 +1,25 @@
+# Dependencias
+node_modules/
+
+# Datos locales (usuarios, registros, backups, secretos de sesión)
+data/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

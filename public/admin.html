@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usuarios - Registro de horas</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 28px 18px 50px;
+    background: #f2f6fc;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1c2a44;
+  }
+  .contenedor { max-width: 900px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  h1 { margin: 0; font-size: 1.45rem; }
+  .enlaces { display: flex; gap: 16px; font-size: 0.9rem; }
+  a { color: #1f5fbf; }
+  .panel {
+    background: #fff;
+    border: 1px solid #dbe4f2;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 10px 30px rgba(31, 58, 105, 0.07);
+    margin-bottom: 22px;
+  }
+  h2 { margin: 0 0 16px; font-size: 1.05rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5ecf7; }
+  th { color: #56657e; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  .rol { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e8f0fe; color: #1c4f9c; font-size: 0.78rem; font-weight: 700; }
+  .rol.admin { background: #efe7ff; color: #5b2fb3; }
+  .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #c3d2ea;
+    background: #f7faff;
+    color: #1c2a44;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: #eaf1fd; }
+  button.peligro { border-color: #efc2c0; color: #b42318; background: #fff7f7; }
+  button.peligro:hover { background: #fdecec; }
+  button.primario { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  button.primario:hover { background: #1a52a6; }
+  form.crear { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end; }
+  label { display: block; font-size: 0.85rem; font-weight: 600; color: #34445f; }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 11px;
+    border: 2px solid #b9c8e2;
+    border-radius: 9px;
+    font-size: 0.95rem;
+    background: #fbfcff;
+  }
+  input:focus { outline: none; border-color: #2f6fd0; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 600; padding-bottom: 9px; }
+  .check input { width: 18px; height: 18px; }
+  .mensaje { min-height: 22px; margin: 12px 0 0; font-size: 0.9rem; }
+  .mensaje.ok { color: #18794e; }
+  .mensaje.error { color: #b42318; }
+  .vacio { color: #6b7a90; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="contenedor">
+  <header>
+    <h1>Usuarios</h1>
+    <nav class="enlaces">
+      <a href="/">Volver a la aplicación</a>
+      <a href="/logout">Cerrar sesión</a>
+    </nav>
+  </header>
+
+  <section class="panel">
+    <h2>Usuarios existentes</h2>
+    <div id="tablaUsuarios"><p class="vacio">Cargando…</p></div>
+    <p id="mensajeLista" class="mensaje"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Crear usuario</h2>
+    <form id="formulario" class="crear">
+      <label>Nombre y apellidos
+        <input id="nombre" type="text" autocomplete="off" required>
+      </label>
+      <label>Usuario
+        <input id="usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label>Contraseña
+        <input id="contrasena" type="password" autocomplete="new-password" required>
+      </label>
+      <label class="check">
+        <input id="admin" type="checkbox"> Administrador
+      </label>
+      <div>
+        <button id="crear" class="primario" type="submit">Crear usuario</button>
+      </div>
+      <p id="mensaje" class="mensaje"></p>
+    </form>
+  </section>
+</div>
+
+<script>
+  const tabla = document.getElementById('tablaUsuarios');
+  const mensajeLista = document.getElementById('mensajeLista');
+  const formulario = document.getElementById('formulario');
+  const mensaje = document.getElementById('mensaje');
+
+  async function pedir(url, opciones = {}) {
+    const respuesta = await fetch(url, {
+      ...opciones,
+      headers: { 'Content-Type': 'application/json', ...(opciones.headers || {}) }
+    });
+    if (respuesta.status === 401) { location.href = '/login'; throw new Error('Sin sesión.'); }
+    const datos = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) throw new Error(datos.error || 'Error en la petición.');
+    return datos;
+  }
+
+  function mostrarMensaje(elemento, texto, tipo = '') {
+    elemento.textContent = texto;
+    elemento.className = 'mensaje' + (tipo ? ' ' + tipo : '');
+  }
+
+  function fechaCorta(iso) {
+    try {
+      return new Date(iso).toLocaleDateString('es-ES');
+    } catch (error) { return ''; }
+  }
+
+  async function cargarUsuarios() {
+    try {
+      const datos = await pedir('/api/usuarios');
+      tabla.replaceChildren();
+
+      if (!datos.usuarios.length) {
+        const aviso = document.createElement('p');
+        aviso.className = 'vacio';
+        aviso.textContent = 'No hay usuarios.';
+        tabla.appendChild(aviso);
+        return;
+      }
+
+      const tablaHtml = document.createElement('table');
+      const cabecera = document.createElement('thead');
+      cabecera.innerHTML = '<tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Creado</th><th>Acciones</th></tr>';
+      tablaHtml.appendChild(cabecera);
+      const cuerpo = document.createElement('tbody');
+
+      datos.usuarios.forEach(usuario => {
+        const fila = document.createElement('tr');
+
+        const nombre = document.createElement('td');
+        nombre.textContent = usuario.nombre;
+        fila.appendChild(nombre);
+
+        const login = document.createElement('td');
+        login.textContent = usuario.usuario;
+        fila.appendChild(login);
+
+        const rol = document.createElement('td');
+        const etiqueta = document.createElement('span');
+        etiqueta.className = 'rol' + (usuario.admin ? ' admin' : '');
+        etiqueta.textContent = usuario.admin ? 'Administrador' : 'Usuario';
+        rol.appendChild(etiqueta);
+        fila.appendChild(rol);
+
+        const creado = document.createElement('td');
+        creado.textContent = fechaCorta(usuario.creado);
+        fila.appendChild(creado);
+
+        const acciones = document.createElement('td');
+        const caja = document.createElement('div');
+        caja.className = 'acciones';
+
+        const botonClave = document.createElement('button');
+        botonClave.type = 'button';
+        botonClave.textContent = 'Cambiar contraseña';
+        botonClave.addEventListener('click', () => cambiarClave(usuario));
+        caja.appendChild(botonClave);
+
+        const botonBorrar = document.createElement('button');
+        botonBorrar.type = 'button';
+        botonBorrar.className = 'peligro';
+        botonBorrar.textContent = 'Eliminar';
+        botonBorrar.addEventListener('click', () => eliminar(usuario));
+        caja.appendChild(botonBorrar);
+
+        acciones.appendChild(caja);
+        fila.appendChild(acciones);
+        cuerpo.appendChild(fila);
+      });
+
+      tablaHtml.appendChild(cuerpo);
+      tabla.appendChild(tablaHtml);
+      mostrarMensaje(mensajeLista, '');
+    } catch (error) {
+      mostrarMensaje(mensajeLista, error.message, 'error');
+    }
+  }
+
+  async function cambiarClave(usuario) {
+    const nueva = prompt('Nueva contraseña para ' + usuario.usuario + ' (mínimo 8 caracteres):');
+    if (!nueva) return;
+    try {
+      await pedir('/api/usuarios/' + usuario.id + '/clave', {
+        method: 'POST',
+        body: JSON.stringify({ contrasena: nueva })
+      });
+      mostrarMensaje(mensajeLista, 'Contraseña actualizada para ' + usuario.usuario + '.', 'ok');
+    } catch (error) {
+      mostrarMensaje(mensajeLista, error.message, 'error');
+    }
+  }
+
+  async function eliminar(usuario) {
+    if (!confirm('¿Eliminar el usuario "' + usuario.usuario + '"?\n\nSe borrarán también sus registros y copias guardadas en el servidor.')) return;
+    try {
+      await pedir('/api/usuarios/' + usuario.id, { method: 'DELETE' });
+      mostrarMensaje(mensajeLista, 'Usuario eliminado.', 'ok');
+      cargarUsuarios();
+    } catch (error) {
+      mostrarMensaje(mensajeLista, error.message, 'error');
+    }
+  }
+
+  formulario.addEventListener('submit', async evento => {
+    evento.preventDefault();
+    mostrarMensaje(mensaje, '');
+    const boton = document.getElementById('crear');
+    boton.disabled = true;
+    try {
+      await pedir('/api/usuarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombre: document.getElementById('nombre').value,
+          usuario: document.getElementById('usuario').value,
+          contrasena: document.getElementById('contrasena').value,
+          admin: document.getElementById('admin').checked
+        })
+      });
+      formulario.reset();
+      mostrarMensaje(mensaje, 'Usuario creado correctamente.', 'ok');
+      cargarUsuarios();
+    } catch (error) {
+      mostrarMensaje(mensaje, error.message, 'error');
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
+  cargarUsuarios();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Sustituye horas.tudominio.com por tu dominio real.
+# Caddy obtiene y renueva el certificado HTTPS automáticamente.
+
+horas.tudominio.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}

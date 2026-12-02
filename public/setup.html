@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuración inicial - Registro de horas</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: linear-gradient(160deg, #e8eefb 0%, #f7f9fd 55%, #dfe8f7 100%);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1c2a44;
+  }
+  .tarjeta {
+    width: 100%;
+    max-width: 430px;
+    background: #fff;
+    border-radius: 18px;
+    padding: 30px 28px 26px;
+    box-shadow: 0 18px 50px rgba(31, 58, 105, 0.16);
+    border: 1px solid #dbe4f2;
+  }
+  h1 { margin: 0 0 6px; font-size: 1.4rem; }
+  .subtitulo { margin: 0 0 22px; color: #5a6a85; font-size: 0.92rem; }
+  label { display: block; margin-bottom: 14px; font-size: 0.88rem; font-weight: 600; color: #34445f; }
+  input {
+    width: 100%;
+    margin-top: 7px;
+    padding: 12px 13px;
+    font-size: 1rem;
+    border: 2px solid #b9c8e2;
+    border-radius: 10px;
+    background: #fbfcff;
+    color: #10203a;
+  }
+  input:focus { outline: none; border-color: #2f6fd0; box-shadow: 0 0 0 3px rgba(47, 111, 208, 0.16); }
+  button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 13px;
+    border: 0;
+    border-radius: 10px;
+    background: #1f5fbf;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:hover { background: #1a52a6; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .mensaje { min-height: 22px; margin: 14px 0 0; font-size: 0.9rem; color: #b42318; }
+  .ayuda { margin: 0 0 18px; padding: 10px 12px; border-radius: 10px; background: #eef4ff; color: #2c4a77; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main class="tarjeta">
+  <h1>Primera configuración</h1>
+  <p class="subtitulo">Crea la cuenta de administrador. Después podrás añadir más usuarios.</p>
+  <p class="ayuda">La contraseña debe tener al menos 8 caracteres. Nadie más puede ver estos datos.</p>
+  <form id="formulario">
+    <label>Nombre y apellidos
+      <input id="nombre" autocomplete="name" placeholder="Jean" required>
+    </label>
+    <label>Usuario
+      <input id="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="jean" required>
+    </label>
+    <label>Contraseña
+      <input id="contrasena" type="password" autocomplete="new-password" required>
+    </label>
+    <label>Repite la contraseña
+      <input id="contrasena2" type="password" autocomplete="new-password" required>
+    </label>
+    <button id="crear" type="submit">Crear cuenta y entrar</button>
+    <p id="mensaje" class="mensaje" role="alert"></p>
+  </form>
+</main>
+<script>
+  const formulario = document.getElementById('formulario');
+  const boton = document.getElementById('crear');
+  const mensaje = document.getElementById('mensaje');
+
+  formulario.addEventListener('submit', async evento => {
+    evento.preventDefault();
+    mensaje.textContent = '';
+    const contrasena = document.getElementById('contrasena').value;
+    if (contrasena !== document.getElementById('contrasena2').value) {
+      mensaje.textContent = 'Las contraseñas no coinciden.';
+      return;
+    }
+    boton.disabled = true;
+    try {
+      const respuesta = await fetch('/api/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: document.getElementById('nombre').value,
+          usuario: document.getElementById('usuario').value,
+          contrasena
+        })
+      });
+      const datos = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) throw new Error(datos.error || 'No se pudo crear la cuenta.');
+      location.href = '/';
+    } catch (error) {
+      mensaje.textContent = error.message || 'No se pudo crear la cuenta.';
+      boton.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

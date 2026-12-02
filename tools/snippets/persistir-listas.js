@@ -1,0 +1,3 @@
+    function persistirListas() {
+      return persistir();
+    }
